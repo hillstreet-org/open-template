@@ -1,0 +1,46 @@
+name: AI AgenTeam Approval Gate
+
+on:
+  pull_request:
+    branches: [develop, staging, main]
+    types: [opened, synchronize, reopened, labeled]
+
+permissions:
+  contents: read
+  pull-requests: read
+  checks: read
+
+jobs:
+  approval:
+    name: ai-agenteam-approval
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Verify AI AgenTeam app review and approval label
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPOSITORY: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          AI_AGENTEAM_APP_ID: ${{ vars.AI_AGENTEAM_APP_ID }}
+          AI_AGENTEAM_CHECK_NAME: ${{ vars.AI_AGENTEAM_CHECK_NAME }}
+        run: |
+          set -euo pipefail
+          if [ -z "$AI_AGENTEAM_APP_ID" ] || ! [[ "$AI_AGENTEAM_APP_ID" =~ ^[0-9]+$ ]] || [ -z "$AI_AGENTEAM_CHECK_NAME" ]; then
+            echo "::error::Configure repository Actions variables AI_AGENTEAM_APP_ID and AI_AGENTEAM_CHECK_NAME after installing the AI AgenTeam GitHub App."
+            exit 1
+          fi
+          labels="$(gh pr view "$PR_NUMBER" --repo "$REPOSITORY" --json labels --jq '.labels[].name')"
+          printf '%s\n' "$labels" | grep -qx 'ai-agenteam-approved' || {
+            echo "::error::The AI AgenTeam approval label is missing."
+            exit 1
+          }
+          head_sha="$(gh pr view "$PR_NUMBER" --repo "$REPOSITORY" --json headRefOid --jq '.headRefOid')"
+          result="$(gh api --paginate "repos/$REPOSITORY/commits/$head_sha/check-runs" |
+            jq -rs --arg check "$AI_AGENTEAM_CHECK_NAME" --argjson app "$AI_AGENTEAM_APP_ID" \
+              '[.[].check_runs[] | select(.name == $check and .app.id == $app)]
+              | sort_by(.started_at, .id) | last | .conclusion // empty')"
+          if [ "$result" != "success" ]; then
+            echo "::error::AI AgenTeam check '$AI_AGENTEAM_CHECK_NAME' from app ID $AI_AGENTEAM_APP_ID is not successful (result: ${result:-missing})."
+            exit 1
+          fi
+          echo "AI AgenTeam approval verified for PR #$PR_NUMBER at $head_sha."

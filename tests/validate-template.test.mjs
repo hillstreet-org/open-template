@@ -8,8 +8,9 @@ const valid = {
   branches: { development: 'develop', staging: 'staging', production: 'main' },
   runtime: { type: 'node', nodeVersion: '22' },
   deployment: { enabled: true, provider: 'cloudflare-workers', stagingEnvironment: 'staging', productionEnvironment: 'production', healthcheckPath: '/health' },
-  containers: { enabled: true, image: 'example/service' },
-  integrations: { linear: true, sentry: true, notion: true, gitbook: true, aiAgenTeam: true }
+  containers: { enabled: true, image: 'example/service', port: 3000 },
+  integrations: { linear: false, sentry: false, notion: false, gitbook: false, aiAgenTeam: true },
+  automation: { maxRepairAttempts: 3, requireAiApproval: true, autoMerge: 'ai-app-check-and-labels', promotion: 'develop-to-staging-to-main' }
 };
 
 test('accepts a complete and internally consistent project configuration', () => {
@@ -52,14 +53,32 @@ test('rejects deployment enabled without a deployment provider', () => {
   assert.ok(validateProjectConfig(config).some(message => message.includes('deployment.provider')));
 });
 
-test('rejects an invalid container image reference when container publishing is enabled', () => {
+test('rejects an invalid container image reference', () => {
   const config = structuredClone(valid);
   config.containers.image = 'latest';
   assert.ok(validateProjectConfig(config).some(message => message.includes('containers.image')));
 });
 
+test('rejects an invalid container port', () => {
+  const config = structuredClone(valid);
+  config.containers.port = 70000;
+  assert.ok(validateProjectConfig(config).some(message => message.includes('containers.port')));
+});
+
 test('rejects an excessive autonomous repair limit', () => {
   const config = structuredClone(valid);
-  config.automation = { maxRepairAttempts: 4 };
+  config.automation.maxRepairAttempts = 4;
   assert.ok(validateProjectConfig(config).some(message => message.includes('automation.maxRepairAttempts')));
+});
+
+test('rejects auto-merge without the AI app approval contract', () => {
+  const config = structuredClone(valid);
+  config.automation.autoMerge = 'labels-only';
+  assert.ok(validateProjectConfig(config).some(message => message.includes('automation.autoMerge')));
+});
+
+test('rejects an invalid health-check path', () => {
+  const config = structuredClone(valid);
+  config.deployment.healthcheckPath = 'health';
+  assert.ok(validateProjectConfig(config).some(message => message.includes('deployment.healthcheckPath')));
 });

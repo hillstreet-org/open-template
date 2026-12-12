@@ -2,10 +2,8 @@ name: Conditional auto-merge
 
 on:
   workflow_run:
-    workflows: ["CI"]
+    workflows: ["CI", "Security", "AI AgenTeam Approval Gate"]
     types: [completed]
-  pull_request:
-    types: [labeled, synchronize, reopened]
 
 permissions:
   actions: read
@@ -15,52 +13,42 @@ permissions:
 jobs:
   merge:
     if: >-
-      (github.event_name == 'workflow_run' &&
-       github.event.workflow_run.conclusion == 'success' &&
-       github.event.workflow_run.event == 'pull_request' &&
-       github.event.workflow_run.head_repository.full_name == github.repository) ||
-      (github.event_name == 'pull_request' &&
-       github.event.pull_request.head.repo.full_name == github.repository)
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'pull_request' &&
+      github.event.workflow_run.head_repository.full_name == github.repository
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - name: Enable auto-merge only for approved PRs
+      - name: Enable auto-merge only after all required gates pass
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ secrets.AUTOMATION_TOKEN }}
           REPOSITORY: ${{ github.repository }}
-          EVENT_NAME: ${{ github.event_name }}
-          EVENT_PR: ${{ github.event.pull_request.number }}
           RUN_ID: ${{ github.event.workflow_run.id }}
         run: |
           set -euo pipefail
-          if [ "$EVENT_NAME" = "pull_request" ]; then
-            prs="$EVENT_PR"
-          else
-            prs="$(gh api "repos/$REPOSITORY/actions/runs/$RUN_ID" --jq '.pull_requests[].number')"
+          if [ -z "$GH_TOKEN" ]; then
+            echo "::error::Set AUTOMATION_TOKEN to a GitHub App installation token or fine-grained token with contents and pull-request write access."
+            exit 1
           fi
-          if [ -z "$prs" ]; then
-            echo "No associated pull request; nothing to merge."
-            exit 0
-          fi
+          prs="$(gh api "repos/$REPOSITORY/actions/runs/$RUN_ID" --jq '.pull_requests[].number')"
+          if [ -z "$prs" ]; then echo "No associated pull request; nothing to merge."; exit 0; fi
           for pr in $prs; do
-            data="$(gh pr view "$pr" --repo "$REPOSITORY" --json labels,reviews,mergeStateStatus,headRefOid)"
+            data="$(gh pr view "$pr" --repo "$REPOSITORY" --json labels,reviewDecision,mergeStateStatus,headRefOid)"
             labels="$(printf '%s' "$data" | jq -r '.labels[].name')"
             printf '%s\n' "$labels" | grep -qx 'automerge' || { echo "PR #$pr is not opted into auto-merge."; continue; }
             printf '%s\n' "$labels" | grep -qx 'ai-agenteam-approved' || { echo "PR #$pr lacks AI AgenTeam approval."; continue; }
-            if printf '%s' "$data" | jq -e '.reviews | any(.state == "CHANGES_REQUESTED")' >/dev/null; then
-              echo "PR #$pr has an outstanding change request; refusing merge."
-              continue
-            fi
+            decision="$(printf '%s' "$data" | jq -r '.reviewDecision // "REVIEW_REQUIRED"')"
+            if [ "$decision" = "CHANGES_REQUESTED" ]; then echo "PR #$pr has outstanding change requests; refusing merge."; continue; fi
             head_sha="$(printf '%s' "$data" | jq -r '.headRefOid')"
-            ci_state="$(gh api "repos/$REPOSITORY/commits/$head_sha/check-runs" --jq '[.check_runs[] | select(.name == "validate") | select(.app.slug == "github-actions") | .conclusion] | last // empty')"
-            if [ "$ci_state" != "success" ]; then
-              echo "PR #$pr CI validate check is not successful ($ci_state); refusing merge."
-              continue
-            fi
+            required_checks="$(gh api "repos/$REPOSITORY/commits/$head_sha/check-runs" --jq '[.check_runs[] | select(.app.id == 15368) | select(.name == "validate" or .name == "CodeQL" or .name == "ai-agenteam-approval")] | group_by(.name) | map({name:.[0].name, conclusion:(sort_by(.started_at) | last | .conclusion)})')"
+            for check in validate CodeQL ai-agenteam-approval; do
+              state="$(printf '%s' "$required_checks" | jq -r --arg name "$check" '.[] | select(.name == $name) | .conclusion' | tail -n1)"
+              if [ "$state" != "success" ]; then
+                echo "PR #$pr required check '$check' is not successful (result: ${state:-missing}); refusing merge."
+                continue 2
+              fi
+            done
             state="$(printf '%s' "$data" | jq -r '.mergeStateStatus')"
-            if [ "$state" != "CLEAN" ] && [ "$state" != "BLOCKED" ]; then
-              echo "PR #$pr is not in a mergeable state ($state); refusing merge."
-              continue
-            fi
-            gh pr merge "$pr" --repo "$REPOSITORY" --auto --squash
+            if [ "$state" != "CLEAN" ] && [ "$state" != "BLOCKED" ]; then echo "PR #$pr is not mergeable ($state); refusing merge."; continue; fi
+            gh pr merge "$pr" --repo "$REPOSITORY" --auto --squash --match-head-commit "$head_sha"
           done

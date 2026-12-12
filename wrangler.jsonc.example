@@ -5,29 +5,55 @@
   "compatibility_date": "2026-12-12",
   "compatibility_flags": ["nodejs_compat"],
   "upload_source_maps": true,
-  "ai": {
-    "binding": "AI"
-  },
+  "ai": { "binding": "AI" },
   "durable_objects": {
     "bindings": [
-      {
-        "name": "CounterAgent",
-        "class_name": "CounterAgent"
-      }
+      { "name": "CounterAgent", "class_name": "CounterAgent" }
     ]
   },
   "migrations": [
-    {
-      "tag": "v1",
-      "new_sqlite_classes": ["CounterAgent"]
-    }
+    { "tag": "v1", "new_sqlite_classes": ["CounterAgent"] }
   ],
   "env": {
     "staging": {
-      "name": "replace-with-project-slug-staging"
+      "name": "replace-with-project-slug-staging",
+      "vars": { "APP_ENV": "staging" },
+      "d1_databases": [
+        {
+          "binding": "DB",
+          "database_name": "replace-with-project-staging-db",
+          "database_id": "REPLACE_WITH_STAGING_D1_DATABASE_ID",
+          "migrations_dir": "migrations"
+        }
+      ],
+      "kv_namespaces": [
+        { "binding": "CACHE", "id": "REPLACE_WITH_STAGING_KV_NAMESPACE_ID" }
+      ],
+      "routes": [
+        { "pattern": "staging.api.example.com/*", "zone_name": "example.com" }
+      ]
+      // Optional R2 binding: only enable after confirming the free allocation and usage limits.
+      // "r2_buckets": [{ "binding": "ASSETS", "bucket_name": "replace-with-project-staging-assets" }]
     },
     "production": {
-      "name": "replace-with-project-slug-production"
+      "name": "replace-with-project-slug-production",
+      "vars": { "APP_ENV": "production" },
+      "d1_databases": [
+        {
+          "binding": "DB",
+          "database_name": "replace-with-project-production-db",
+          "database_id": "REPLACE_WITH_PRODUCTION_D1_DATABASE_ID",
+          "migrations_dir": "migrations"
+        }
+      ],
+      "kv_namespaces": [
+        { "binding": "CACHE", "id": "REPLACE_WITH_PRODUCTION_KV_NAMESPACE_ID" }
+      ],
+      "routes": [
+        { "pattern": "api.example.com/*", "zone_name": "example.com" }
+      ]
+      // Optional R2 binding: only enable after confirming the free allocation and usage limits.
+      // "r2_buckets": [{ "binding": "ASSETS", "bucket_name": "replace-with-project-production-assets" }]
     }
   }
 }

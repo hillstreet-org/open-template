@@ -7,6 +7,10 @@ export type CounterState = {
 export interface Env {
   CounterAgent: DurableObjectNamespace<CounterAgent>;
   AI: Ai;
+  DB: D1Database;
+  CACHE: KVNamespace;
+  // Optional: uncomment the R2 binding in wrangler.jsonc before enabling object storage.
+  // ASSETS: R2Bucket;
 }
 
 export class CounterAgent extends Agent<Env, CounterState> {
@@ -27,9 +31,10 @@ export class CounterAgent extends Agent<Env, CounterState> {
 
 export default {
   async fetch(request: Request, env: Env) {
-    return (
-      (await routeAgentRequest(request, env)) ??
-      new Response("Not found", { status: 404 })
-    );
+    const url = new URL(request.url);
+    if (request.method === "GET" && url.pathname === "/health") {
+      return Response.json({ status: "ok", environment: "cloudflare-worker" });
+    }
+    return (await routeAgentRequest(request, env)) ?? new Response("Not found", { status: 404 });
   },
 } satisfies ExportedHandler<Env>;

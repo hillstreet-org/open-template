@@ -6,9 +6,8 @@ on:
     types: [completed]
 
 permissions:
-  contents: write
-  pull-requests: write
-  issues: write
+  contents: read
+  pull-requests: read
 
 jobs:
   promote:
@@ -22,14 +21,20 @@ jobs:
     steps:
       - name: Create or update promotion pull request
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ secrets.AUTOMATION_TOKEN }}
           REPOSITORY: ${{ github.repository }}
         run: |
           set -euo pipefail
-          gh label create automerge --repo "$REPOSITORY" --color 0e8a16 --description "Eligible for conditional auto-merge" --force
+          if [ -z "$GH_TOKEN" ]; then
+            echo "::error::Set AUTOMATION_TOKEN so the promotion PR triggers normal CI and AI review workflows."
+            exit 1
+          fi
           existing="$(gh pr list --repo "$REPOSITORY" --base staging --head develop --state open --json number --jq '.[0].number // empty')"
           if [ -z "$existing" ]; then
-            gh pr create --repo "$REPOSITORY" --base staging --head develop               --title "release: promote develop to staging"               --body "Automated promotion after successful CI on develop. AI AgenTeam review and the required branch rules still apply."               --label automerge
+            gh pr create --repo "$REPOSITORY" --base staging --head develop \
+              --title "release: promote develop to staging" \
+              --body "Automated promotion after successful CI on develop. AI AgenTeam review, required checks, and branch protection still apply." \
+              --label automerge
           else
             echo "Promotion PR #$existing already exists."
           fi

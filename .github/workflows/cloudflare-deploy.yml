@@ -21,6 +21,14 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+      - name: Validate selected deployment target
+        env:
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          if [ "$REF_NAME" != "staging" ] && [ "$REF_NAME" != "main" ]; then
+            echo "::error::Deployments are permitted only from staging or main."
+            exit 1
+          fi
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
@@ -40,8 +48,8 @@ jobs:
             echo "Cloudflare deployment disabled in project.config.json; no deployment performed."
             exit 0
           fi
-          if [ ! -f wrangler.jsonc ] && [ ! -f wrangler.toml ] && [ ! -f wrangler.json ]; then
-            echo "::error::Cloudflare Workers selected but no Wrangler configuration exists."
+          if [ ! -f wrangler.jsonc ]; then
+            echo "::error::Copy wrangler.jsonc.example to wrangler.jsonc and replace all resource IDs and hostnames."
             exit 1
           fi
           if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then

@@ -10,8 +10,8 @@ on:
         type: string
 
 permissions:
-  contents: write
-  pull-requests: write
+  contents: read
+  pull-requests: read
 
 concurrency:
   group: autofix-${{ inputs.target_branch }}
@@ -49,10 +49,18 @@ jobs:
           npm run format:fix --if-present
           npm run lint:fix --if-present
           npm run autofix --if-present
+      - name: Require automation token
+        env:
+          AUTOMATION_TOKEN: ${{ secrets.AUTOMATION_TOKEN }}
+        run: |
+          if [ -z "$AUTOMATION_TOKEN" ]; then
+            echo "::error::Set AUTOMATION_TOKEN so the generated pull request triggers normal CI and AI review workflows."
+            exit 1
+          fi
       - name: Open autofix pull request
         uses: peter-evans/create-pull-request@v7
         with:
-          token: ${{ secrets.GITHUB_TOKEN }}
+          token: ${{ secrets.AUTOMATION_TOKEN }}
           base: ${{ inputs.target_branch }}
           branch: automation/autofix-${{ github.run_id }}
           delete-branch: true

@@ -18,7 +18,7 @@ jobs:
   validate:
     name: validate
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -29,9 +29,35 @@ jobs:
           cache: npm
       - name: Install
         run: npm ci
-      - name: Validate project configuration
-        run: npm run validate
-      - name: Run tests
-        run: npm test
-      - name: Audit production dependencies
-        run: npm audit --omit=dev --audit-level=high
+      - name: Validate configuration and run tests
+        run: npm run test:all
+      - name: Run optional quality scripts
+        run: |
+          npm run lint --if-present
+          npm run typecheck --if-present
+          npm run build --if-present
+      - name: Audit dependencies
+        run: npm audit --audit-level=high
+      - name: Build and smoke-test container without publishing
+        if: hashFiles('Dockerfile') != ''
+        env:
+          IMAGE: hillstreet-template-smoke:${{ github.sha }}
+        run: |
+          set -euo pipefail
+          PORT="$(node -e "const c=require('./project.config.json'); process.stdout.write(String(c.containers.port))")"
+          HEALTH_PATH="$(node -e "const c=require('./project.config.json'); process.stdout.write(c.deployment.healthcheckPath)")"
+          docker build --tag "$IMAGE" .
+          docker run --detach --rm --name "template-smoke-${GITHUB_RUN_ID}" --publish "127.0.0.1:${PORT}:${PORT}" "$IMAGE"
+          cleanup() { docker stop "template-smoke-${GITHUB_RUN_ID}" >/dev/null 2>&1 || true; }
+          trap cleanup EXIT
+          for attempt in $(seq 1 15); do
+            if curl --fail --silent "http://127.0.0.1:${PORT}${HEALTH_PATH}"; then
+              echo
+              echo "Container health check passed."
+              exit 0
+            fi
+            sleep 2
+          done
+          echo "::error::Container did not become healthy."
+          docker logs "template-smoke-${GITHUB_RUN_ID}" || true
+          exit 1

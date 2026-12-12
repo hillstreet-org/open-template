@@ -36,6 +36,7 @@ jobs:
           tag="$INPUT_TAG"
           if [ -z "$tag" ]; then tag="$EVENT_TAG"; fi
           if [ -z "$tag" ]; then tag="$REF_NAME"; fi
+          if [ -z "$tag" ]; then echo "::error::No release tag was supplied."; exit 1; fi
           echo "value=$tag" >> "$GITHUB_OUTPUT"
       - name: Checkout release source
         uses: actions/checkout@v4
@@ -50,10 +51,7 @@ jobs:
             echo "Container publishing is disabled in project.config.json."
             exit 0
           fi
-          if [ ! -f Dockerfile ]; then
-            echo "::error::containers.enabled is true but Dockerfile is missing."
-            exit 1
-          fi
+          if [ ! -f Dockerfile ]; then echo "::error::containers.enabled is true but Dockerfile is missing."; exit 1; fi
           echo "ready=true" >> "$GITHUB_OUTPUT"
       - name: Validate Docker Hub credentials
         id: credentials
@@ -84,19 +82,27 @@ jobs:
         with:
           images: docker.io/${{ secrets.DOCKERHUB_USERNAME }}/${{ secrets.DOCKERHUB_REPOSITORY }}
           tags: |
-            type=raw,value=${{ steps.tag.outputs.value }}
+            type=semver,pattern={{version}}
+            type=semver,pattern={{major}}.{{minor}}
             type=sha,format=long
-            type=raw,value=latest
-      - name: Build and publish image
+            type=raw,value=latest,enable=${{ github.event_name != 'workflow_dispatch' }}
+      - name: Build and publish multi-architecture image
         if: steps.credentials.outputs.ready == 'true'
         uses: docker/build-push-action@v6
         with:
           context: .
+          platforms: linux/amd64,linux/arm64
           push: true
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
+      - name: Read Docker Hub short description
+        if: steps.credentials.outputs.ready == 'true'
+        id: description
+        run: |
+          value="$(node -e "const c=require('./project.config.json'); process.stdout.write(c.project.description.replace(/[\r\n]/g, ' '))")"
+          echo "value=$value" >> "$GITHUB_OUTPUT"
       - name: Synchronize Docker Hub overview
         if: steps.credentials.outputs.ready == 'true'
         uses: peter-evans/dockerhub-description@v4
@@ -104,5 +110,5 @@ jobs:
           username: ${{ secrets.DOCKERHUB_USERNAME }}
           password: ${{ secrets.DOCKERHUB_TOKEN }}
           repository: ${{ secrets.DOCKERHUB_USERNAME }}/${{ secrets.DOCKERHUB_REPOSITORY }}
-          short-description: "HillStreet service container"
+          short-description: ${{ steps.description.outputs.value }}
           readme-filepath: DOCKERHUB_README.md
