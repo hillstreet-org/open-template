@@ -1,8 +1,9 @@
 name: Staging acceptance
 
 on:
-  push:
-    branches: [staging]
+  workflow_run:
+    workflows: ["Cloudflare Workers deploy"]
+    types: [completed]
   workflow_dispatch:
 
 permissions:
@@ -11,6 +12,11 @@ permissions:
 jobs:
   smoke-test:
     name: smoke-test
+    if: >-
+      (github.event_name == 'workflow_run' &&
+       github.event.workflow_run.conclusion == 'success' &&
+       github.event.workflow_run.head_branch == 'staging') ||
+      github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     environment: staging
