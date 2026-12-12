@@ -1,0 +1,50 @@
+name: Conditional auto-merge
+
+on:
+  workflow_run:
+    workflows: ["CI"]
+    types: [completed]
+
+permissions:
+  actions: read
+  contents: write
+  pull-requests: write
+
+jobs:
+  merge:
+    if: >-
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'pull_request' &&
+      github.event.workflow_run.head_repository.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Enable auto-merge only for approved PRs
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPOSITORY: ${{ github.repository }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+        run: |
+          set -euo pipefail
+          prs="$(gh api "repos/$REPOSITORY/actions/runs/$RUN_ID" --jq '.pull_requests[].number')"
+          if [ -z "$prs" ]; then
+            echo "No associated pull request; nothing to merge."
+            exit 0
+          fi
+
+          for pr in $prs; do
+            data="$(gh pr view "$pr" --repo "$REPOSITORY" --json labels,reviews,reviewDecision,mergeStateStatus)"
+            labels="$(printf '%s' "$data" | jq -r '.labels[].name')"
+            printf '%s\n' "$labels" | grep -qx 'automerge' || { echo "PR #$pr is not opted into auto-merge."; continue; }
+            printf '%s\n' "$labels" | grep -qx 'ai-agenteam-approved' || { echo "PR #$pr lacks AI AgenTeam approval."; continue; }
+            if printf '%s' "$data" | jq -e '.reviews | any(.state == "CHANGES_REQUESTED")' >/dev/null; then
+              echo "PR #$pr has an outstanding change request; refusing merge."
+              continue
+            fi
+            state="$(printf '%s' "$data" | jq -r '.mergeStateStatus')"
+            if [ "$state" != "CLEAN" ] && [ "$state" != "BLOCKED" ]; then
+              echo "PR #$pr is not in a mergeable state ($state); refusing merge."
+              continue
+            fi
+            gh pr merge "$pr" --repo "$REPOSITORY" --auto --squash
+          done

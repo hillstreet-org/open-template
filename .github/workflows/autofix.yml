@@ -1,0 +1,68 @@
+name: Deterministic autofix
+
+on:
+  workflow_dispatch:
+    inputs:
+      target_branch:
+        description: Non-production branch to fix
+        required: true
+        default: develop
+        type: string
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: autofix-${{ inputs.target_branch }}
+  cancel-in-progress: false
+
+jobs:
+  autofix:
+    name: Run safe fix scripts and open a PR
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Validate target branch
+        env:
+          TARGET_BRANCH: ${{ inputs.target_branch }}
+        run: |
+          set -euo pipefail
+          if [ "$TARGET_BRANCH" = "main" ] || [ "$TARGET_BRANCH" = "staging" ]; then
+            echo "::error::Autofix cannot target a production or staging branch."
+            exit 1
+          fi
+          git check-ref-format --branch "$TARGET_BRANCH"
+      - name: Checkout target branch
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.target_branch }}
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install dependencies
+        run: npm ci
+      - name: Run repository-provided deterministic fixers
+        run: |
+          npm run format:fix --if-present
+          npm run lint:fix --if-present
+          npm run autofix --if-present
+      - name: Open autofix pull request
+        uses: peter-evans/create-pull-request@v7
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          base: ${{ inputs.target_branch }}
+          branch: automation/autofix-${{ github.run_id }}
+          delete-branch: true
+          title: "chore(autofix): apply deterministic repository fixes"
+          body: |
+            Automated deterministic fixes from the manual autofix workflow.
+
+            - Target branch: ${{ inputs.target_branch }}
+            - Workflow run: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+
+            This PR must pass normal CI and AI AgenTeam review. No production branch was modified directly.
+          labels: |
+            autofix

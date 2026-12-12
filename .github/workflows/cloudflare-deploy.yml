@@ -1,0 +1,51 @@
+name: Cloudflare Workers deploy
+
+on:
+  push:
+    branches: [staging, main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cloudflare-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: deploy
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: ${{ github.ref_name == 'main' && 'production' || 'staging' }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install Wrangler
+        run: npm install --global wrangler@4
+      - name: Deploy configured Cloudflare Worker
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          TARGET_ENVIRONMENT: ${{ github.ref_name == 'main' && 'production' || 'staging' }}
+        run: |
+          set -euo pipefail
+          enabled="$(node -e "const c=require('./project.config.json'); process.stdout.write(String(c.deployment.enabled))")"
+          provider="$(node -e "const c=require('./project.config.json'); process.stdout.write(c.deployment.provider)")"
+          if [ "$enabled" != "true" ] || [ "$provider" != "cloudflare-workers" ]; then
+            echo "Cloudflare deployment disabled in project.config.json; no deployment performed."
+            exit 0
+          fi
+          if [ ! -f wrangler.jsonc ] && [ ! -f wrangler.toml ] && [ ! -f wrangler.json ]; then
+            echo "::error::Cloudflare Workers selected but no Wrangler configuration exists."
+            exit 1
+          fi
+          if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
+            echo "::error::Cloudflare deployment is enabled but environment secrets are missing."
+            exit 1
+          fi
+          npx wrangler deploy --env "$TARGET_ENVIRONMENT"

@@ -1,0 +1,31 @@
+name: Staging acceptance
+
+on:
+  push:
+    branches: [staging]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  smoke-test:
+    name: smoke-test
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: staging
+    steps:
+      - name: Require a configured staging endpoint
+        env:
+          STAGING_SMOKE_TEST_URL: ${{ secrets.STAGING_SMOKE_TEST_URL }}
+        run: |
+          if [ -z "$STAGING_SMOKE_TEST_URL" ]; then
+            echo "::error::Set STAGING_SMOKE_TEST_URL in the staging environment before promoting to production."
+            exit 1
+          fi
+      - name: Probe staging
+        env:
+          STAGING_SMOKE_TEST_URL: ${{ secrets.STAGING_SMOKE_TEST_URL }}
+        run: |
+          set -euo pipefail
+          curl --fail --show-error --silent --location --retry 3 --retry-delay 2 --max-time 20 "$STAGING_SMOKE_TEST_URL"

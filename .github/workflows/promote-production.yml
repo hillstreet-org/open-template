@@ -1,0 +1,35 @@
+name: Promote staging to production
+
+on:
+  workflow_run:
+    workflows: ["Staging acceptance"]
+    types: [completed]
+
+permissions:
+  contents: write
+  pull-requests: write
+  issues: write
+
+jobs:
+  promote:
+    if: >-
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.head_branch == 'staging' &&
+      github.event.workflow_run.repository.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Create or update production promotion PR
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPOSITORY: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          gh label create automerge --repo "$REPOSITORY" --color 0e8a16 --description "Eligible for conditional auto-merge" --force
+          gh label create production-promotion --repo "$REPOSITORY" --color 5319e7 --description "Staging-verified production promotion" --force
+          existing="$(gh pr list --repo "$REPOSITORY" --base main --head staging --state open --json number --jq '.[0].number // empty')"
+          if [ -z "$existing" ]; then
+            gh pr create --repo "$REPOSITORY" --base main --head staging               --title "release: promote staging to production"               --body "Automated production promotion after successful staging acceptance. CI, AI AgenTeam review, and main branch rules still apply."               --label automerge,production-promotion
+          else
+            echo "Production promotion PR #$existing already exists."
+          fi
