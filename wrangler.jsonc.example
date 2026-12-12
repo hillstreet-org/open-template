@@ -1,0 +1,33 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "replace-with-project-slug",
+  "main": "src/agent.example.ts",
+  "compatibility_date": "2026-12-12",
+  "compatibility_flags": ["nodejs_compat"],
+  "upload_source_maps": true,
+  "ai": {
+    "binding": "AI"
+  },
+  "durable_objects": {
+    "bindings": [
+      {
+        "name": "CounterAgent",
+        "class_name": "CounterAgent"
+      }
+    ]
+  },
+  "migrations": [
+    {
+      "tag": "v1",
+      "new_sqlite_classes": ["CounterAgent"]
+    }
+  ],
+  "env": {
+    "staging": {
+      "name": "replace-with-project-slug-staging"
+    },
+    "production": {
+      "name": "replace-with-project-slug-production"
+    }
+  }
+}

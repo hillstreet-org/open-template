@@ -7,7 +7,7 @@ const valid = {
   project: { name: 'example-service', description: 'Example service' },
   branches: { development: 'develop', staging: 'staging', production: 'main' },
   runtime: { type: 'node', nodeVersion: '22' },
-  deployment: { provider: 'cloudflare-workers', stagingEnvironment: 'staging', productionEnvironment: 'production' },
+  deployment: { enabled: true, provider: 'cloudflare-workers', stagingEnvironment: 'staging', productionEnvironment: 'production', healthcheckPath: '/health' },
   containers: { enabled: true, image: 'example/service' },
   integrations: { linear: true, sentry: true, notion: true, gitbook: true, aiAgenTeam: true }
 };
@@ -44,4 +44,22 @@ test('reports missing required integration flags without throwing', () => {
   const config = structuredClone(valid);
   delete config.integrations;
   assert.ok(validateProjectConfig(config).some(message => message.includes('integrations')));
+});
+
+test('rejects deployment enabled without a deployment provider', () => {
+  const config = structuredClone(valid);
+  config.deployment.provider = 'none';
+  assert.ok(validateProjectConfig(config).some(message => message.includes('deployment.provider')));
+});
+
+test('rejects an invalid container image reference when container publishing is enabled', () => {
+  const config = structuredClone(valid);
+  config.containers.image = 'latest';
+  assert.ok(validateProjectConfig(config).some(message => message.includes('containers.image')));
+});
+
+test('rejects an excessive autonomous repair limit', () => {
+  const config = structuredClone(valid);
+  config.automation = { maxRepairAttempts: 4 };
+  assert.ok(validateProjectConfig(config).some(message => message.includes('automation.maxRepairAttempts')));
 });

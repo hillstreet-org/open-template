@@ -1,0 +1,40 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "name": "replace-with-project-slug",
+    "description": "Describe the project and its primary responsibility."
+  },
+  "branches": {
+    "development": "develop",
+    "staging": "staging",
+    "production": "main"
+  },
+  "runtime": {
+    "type": "node",
+    "nodeVersion": "22"
+  },
+  "deployment": {
+    "enabled": false,
+    "provider": "none",
+    "stagingEnvironment": "staging",
+    "productionEnvironment": "production",
+    "healthcheckPath": "/health"
+  },
+  "containers": {
+    "enabled": false,
+    "image": "hillstreet-org/replace-with-project"
+  },
+  "integrations": {
+    "linear": true,
+    "sentry": true,
+    "notion": true,
+    "gitbook": true,
+    "aiAgenTeam": true
+  },
+  "automation": {
+    "autofix": "manual-dispatch",
+    "autoMerge": "approval-labels",
+    "promotion": "develop-to-staging-to-main",
+    "maxRepairAttempts": 3
+  }
+}
