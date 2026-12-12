@@ -1,0 +1,35 @@
+name: Promote development to staging
+
+on:
+  workflow_run:
+    workflows: ["CI"]
+    types: [completed]
+
+permissions:
+  contents: write
+  pull-requests: write
+  issues: write
+
+jobs:
+  promote:
+    if: >-
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'push' &&
+      github.event.workflow_run.head_branch == 'develop' &&
+      github.event.workflow_run.repository.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Create or update promotion pull request
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPOSITORY: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          gh label create automerge --repo "$REPOSITORY" --color 0e8a16 --description "Eligible for conditional auto-merge" --force
+          existing="$(gh pr list --repo "$REPOSITORY" --base staging --head develop --state open --json number --jq '.[0].number // empty')"
+          if [ -z "$existing" ]; then
+            gh pr create --repo "$REPOSITORY" --base staging --head develop               --title "release: promote develop to staging"               --body "Automated promotion after successful CI on develop. AI AgenTeam review and the required branch rules still apply."               --label automerge
+          else
+            echo "Promotion PR #$existing already exists."
+          fi

@@ -1,0 +1,42 @@
+[
+  {
+    "name": "automerge",
+    "color": "0e8a16",
+    "description": "Eligible for conditional auto-merge after all gates pass."
+  },
+  {
+    "name": "ai-agenteam-approved",
+    "color": "1d76db",
+    "description": "AI AgenTeam completed its configured review."
+  },
+  {
+    "name": "production-promotion",
+    "color": "5319e7",
+    "description": "Staging-verified promotion to production."
+  },
+  {
+    "name": "autofix",
+    "color": "fbca04",
+    "description": "Deterministic autofix pull request."
+  },
+  {
+    "name": "bug",
+    "color": "d73a4a",
+    "description": "Confirmed defect."
+  },
+  {
+    "name": "feature",
+    "color": "a2eeef",
+    "description": "Feature request or enhancement."
+  },
+  {
+    "name": "security",
+    "color": "b60205",
+    "description": "Security-related work."
+  },
+  {
+    "name": "dependencies",
+    "color": "0366d6",
+    "description": "Dependency update."
+  }
+]

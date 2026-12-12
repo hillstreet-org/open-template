@@ -1,0 +1,108 @@
+name: Docker Hub publish
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: Existing release tag to publish
+        required: true
+        type: string
+  workflow_call:
+    inputs:
+      release_tag:
+        description: Release tag from Release Please
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    name: publish
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Resolve release tag
+        id: tag
+        env:
+          INPUT_TAG: ${{ inputs.release_tag }}
+          EVENT_TAG: ${{ github.event.release.tag_name }}
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          tag="$INPUT_TAG"
+          if [ -z "$tag" ]; then tag="$EVENT_TAG"; fi
+          if [ -z "$tag" ]; then tag="$REF_NAME"; fi
+          echo "value=$tag" >> "$GITHUB_OUTPUT"
+      - name: Checkout release source
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ steps.tag.outputs.value }}
+      - name: Check container publishing configuration
+        id: config
+        run: |
+          enabled="$(node -e "const c=require('./project.config.json'); process.stdout.write(String(c.containers.enabled))")"
+          if [ "$enabled" != "true" ]; then
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            echo "Container publishing is disabled in project.config.json."
+            exit 0
+          fi
+          if [ ! -f Dockerfile ]; then
+            echo "::error::containers.enabled is true but Dockerfile is missing."
+            exit 1
+          fi
+          echo "ready=true" >> "$GITHUB_OUTPUT"
+      - name: Validate Docker Hub credentials
+        id: credentials
+        if: steps.config.outputs.ready == 'true'
+        env:
+          DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+          DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+          DOCKERHUB_REPOSITORY: ${{ secrets.DOCKERHUB_REPOSITORY }}
+        run: |
+          if [ -z "$DOCKERHUB_USERNAME" ] || [ -z "$DOCKERHUB_TOKEN" ] || [ -z "$DOCKERHUB_REPOSITORY" ]; then
+            echo "::error::Set DOCKERHUB_USERNAME, DOCKERHUB_TOKEN, and DOCKERHUB_REPOSITORY."
+            exit 1
+          fi
+          echo "ready=true" >> "$GITHUB_OUTPUT"
+      - name: Set up Docker Buildx
+        if: steps.credentials.outputs.ready == 'true'
+        uses: docker/setup-buildx-action@v3
+      - name: Login to Docker Hub
+        if: steps.credentials.outputs.ready == 'true'
+        uses: docker/login-action@v3
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+      - name: Generate OCI metadata
+        if: steps.credentials.outputs.ready == 'true'
+        id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: docker.io/${{ secrets.DOCKERHUB_USERNAME }}/${{ secrets.DOCKERHUB_REPOSITORY }}
+          tags: |
+            type=raw,value=${{ steps.tag.outputs.value }}
+            type=sha,format=long
+            type=raw,value=latest
+      - name: Build and publish image
+        if: steps.credentials.outputs.ready == 'true'
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+      - name: Synchronize Docker Hub overview
+        if: steps.credentials.outputs.ready == 'true'
+        uses: peter-evans/dockerhub-description@v4
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+          repository: ${{ secrets.DOCKERHUB_USERNAME }}/${{ secrets.DOCKERHUB_REPOSITORY }}
+          short-description: "HillStreet service container"
+          readme-filepath: DOCKERHUB_README.md
