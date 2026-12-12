@@ -5,7 +5,7 @@
 | Secret | Purpose | Minimum scope |
 |---|---|---|
 | `AUTOMATION_TOKEN` | Create promotion/release PRs and enable auto-merge | Contents, pull requests, checks, workflows write/read as required |
-| `GH_ADMIN_TOKEN` | One-time branch protection setup | Repository Administration: write |
+| `GH_ADMIN_TOKEN` | One-time branch/security protection setup | Repository Administration: write |
 | `CLOUDFLARE_API_TOKEN` | Wrangler deployment | Only selected Workers/D1/KV permissions |
 | `CLOUDFLARE_ACCOUNT_ID` | Select the Cloudflare account | Staging and production environments |
 
@@ -29,8 +29,9 @@ Set Cloudflare and staging smoke-test values as environment-scoped secrets, with
 |---|---|
 | `AI_AGENTEAM_APP_ID` | Numeric ID of the installed AI AgenTeam GitHub App |
 | `AI_AGENTEAM_CHECK_NAME` | Exact check-run name emitted by AI AgenTeam |
+| `DEPENDENCY_GRAPH_ENABLED` | Set to `true` after dependency graph is enabled |
 
-These are identifiers, not credentials. The AI AgenTeam Approval Gate fails closed if either is missing or if the app check is not successful for the exact PR head SHA.
+The setup workflow creates `DEPENDENCY_GRAPH_ENABLED=true` and enables dependency alerts/security updates. The AI AgenTeam Approval Gate fails closed if either AI variable is missing or if the app check is not successful for the exact PR head SHA.
 
 ## GitHub Actions permissions
 

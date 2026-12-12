@@ -10,11 +10,12 @@
 ## 2. Configure GitHub
 
 1. Add a fine-grained `AUTOMATION_TOKEN` or GitHub App installation token with repository contents, pull requests, checks, and workflows permissions.
-2. Add `GH_ADMIN_TOKEN` with repository Administration:write permission for one-time branch protection setup.
+2. Add `GH_ADMIN_TOKEN` with repository Administration:write permission for one-time branch/security protection setup.
 3. Install AI AgenTeam and set `AI_AGENTEAM_APP_ID` and `AI_AGENTEAM_CHECK_NAME` repository variables.
 4. Run **Actions → Setup template repository**.
-5. Confirm `develop`, `staging`, and `main` exist and all three branches are protected.
-6. Confirm labels exist and required checks are `validate`, `CodeQL`, and `ai-agenteam-approval`.
+5. Confirm dependency alerts, Dependabot security updates, secret scanning, push protection, and `DEPENDENCY_GRAPH_ENABLED=true`.
+6. Confirm `develop`, `staging`, and `main` exist and all three branches are protected.
+7. Confirm labels exist and required checks are `validate`, `CodeQL`, and `ai-agenteam-approval`.
 
 ## 3. Configure provider integrations
 
