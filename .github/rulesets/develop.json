@@ -35,6 +35,10 @@
           {
             "context": "validate",
             "integration_id": null
+          },
+          {
+            "context": "CodeQL",
+            "integration_id": null
           }
         ]
       }
