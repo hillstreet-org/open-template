@@ -12,7 +12,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
       - name: Apply idempotent repository rulesets
         env:
           GH_TOKEN: ${{ secrets.GH_ADMIN_TOKEN }}
