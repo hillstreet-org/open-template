@@ -4,7 +4,11 @@
   "private": true,
   "description": "Validation tooling for the reusable HillStreet repository template.",
   "type": "module",
+  "engines": {
+    "node": ">=22 <23"
+  },
   "scripts": {
+    "start": "node server.mjs",
     "validate": "node scripts/validate-template.mjs",
     "test": "node --test",
     "test:all": "npm run validate && npm test"

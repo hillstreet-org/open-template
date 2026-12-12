@@ -1,37 +1,45 @@
 # Integrations
 
+Integrations are optional adapters. The template does not create duplicate provider projects, pages, workspaces, or accounts. Connect an existing canonical resource where possible and enable each `project.config.json` flag only after that integration is configured.
+
 ## GitHub and AI AgenTeam
 
-Install the AI AgenTeam GitHub App on the hillstreet-org organization and grant access only to the repositories that need review. Confirm the app can read pull requests, create review/check results, and apply the ai-agenteam-approved label only after a completed review. Verify the exact check-run name before adding it as a required check. Do not copy a GitHub App client secret or private key into prompts or repository files.
+Install the AI AgenTeam GitHub App on the target organization/repository. Configure repository Actions variables:
+- `AI_AGENTEAM_APP_ID`: numeric GitHub App ID for the review app.
+- `AI_AGENTEAM_CHECK_NAME`: exact successful check-run name emitted by that app.
+
+The app must publish a successful check for the exact PR head commit and apply the `ai-agenteam-approved` label only after review completes. The `AI AgenTeam Approval Gate` verifies both conditions. Branch protection requires its `ai-agenteam-approval` check. A label alone is not sufficient.
+
+Configure `AUTOMATION_TOKEN` as a GitHub App installation token or fine-grained token with contents, pull requests, checks, and workflows permissions. The workflows use this token for PR creation/merge so GitHub events can trigger downstream CI and deployment. Do not substitute `GITHUB_TOKEN` for this cross-workflow token because GitHub suppresses most workflow events created by GITHUB_TOKEN.
 
 ## Linear
 
-Connect the GitHub integration from the intended general-purpose Linear workspace. Link PRs and commits to issue IDs in branch names, titles, and commit messages. Use one canonical Linear issue per work unit; do not mirror every comment or status into duplicate systems. Do not connect this generic template to a workspace dedicated to a restricted or unrelated business.
+Prefer Linear's native GitHub integration. Connect the intended workspace and map repository branches, commits, and pull requests to issue identifiers. Keep one canonical Linear issue per work unit; do not mirror every comment/status into duplicate systems.
 
 ## Sentry
 
-Create one Sentry project per deployed service/environment as appropriate. Configure SENTRY_AUTH_TOKEN, SENTRY_ORG, and SENTRY_PROJECT as GitHub Actions secrets. The release workflow creates and finalizes a release and records a production deployment. Use environment-specific DSNs and do not expose auth tokens to client bundles.
+Use the existing Sentry organization/project if one already represents the service. Configure `SENTRY_AUTH_TOKEN`, `SENTRY_ORG`, and `SENTRY_PROJECT` as GitHub Actions secrets. The release workflow registers a release and production deployment. Add the Sentry SDK to the application separately and use environment-specific DSNs; never expose auth tokens to client bundles.
 
 ## Notion
 
-Use Notion as the internal knowledge base for architecture decisions, operating procedures, incident records, and onboarding. Prefer a single project home page linked to the GitHub repository and Linear project. Keep private evidence, personal data, and client records outside public repository documentation. If API synchronization is added, use a scoped integration token and explicit page/database IDs; do not invent a schema or write to an unselected workspace.
+Use the existing Notion project home page as the internal source for architecture decisions, operating procedures, and incident records. Link the repository and Linear project. Keep private evidence, personal data, client records, and secrets outside the public repository. Use a scoped Notion integration only when a real page/database ID and schema are selected; this template does not invent or write to a workspace.
 
 ## GitBook
 
-Use the repository's docs/ folder as the source for published technical documentation. Prefer GitBook Git Sync configured to open a pull request rather than pushing directly to a protected branch. If direct export is unavoidable, use a dedicated gitbook-sync branch and review a PR into main; never weaken main-branch protection to accommodate a documentation bot.
+Use the repository's `docs/` directory as the source for published technical documentation. Configure GitBook Git Sync against the intended GitHub repository and prefer PR-based sync. Reuse the canonical project space rather than creating duplicates. Keep private runbooks and client evidence out of public docs.
 
 ## Docker Hub
 
-Configure DOCKERHUB_USERNAME, DOCKERHUB_TOKEN, and DOCKERHUB_REPOSITORY as GitHub Actions secrets. Use a dedicated least-privilege access token. The release workflow publishes only when containers.enabled is true and a Dockerfile exists. The overview is synchronized from DOCKERHUB_README.md.
+Configure `DOCKERHUB_USERNAME`, `DOCKERHUB_TOKEN`, and `DOCKERHUB_REPOSITORY` as GitHub Actions secrets. Use a dedicated least-privilege access token. The release workflow publishes only when `containers.enabled=true` and a Dockerfile exists. It publishes version and immutable SHA tags; a manual historical-tag publish does not move `latest`. The overview is synchronized from `DOCKERHUB_README.md`.
 
 ## Cloudflare
 
-Configure CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID as environment secrets. Use separate staging and production environments and tokens scoped to the required resources. The deployment workflow remains disabled while deployment.enabled is false. For the Agents SDK reference, install agents and wrangler, copy the example Wrangler configuration, generate types, and run tests before enabling deployment.
-
-## Dependency review
-
-The dependency-review job is conditional because GitHub requires the repository dependency graph to be enabled. Enable **Settings → Code security and analysis → Dependency graph**, then add the repository variable DEPENDENCY_GRAPH_ENABLED=true. Until then, CI still runs npm audit and CodeQL; the dependency-review job is skipped rather than failed.
+Use the existing Cloudflare account and canonical zone. Configure separate staging and production environments and scoped API tokens. The example uses Workers, Durable Objects, D1, and KV. R2 is optional and remains disabled by default. Deployment remains disabled until the owner configures resources and health checks.
 
 ## Connection and cost policy
 
-Use one canonical connection per provider. Do not configure the same service through multiple connectors without a documented reason. No integration may auto-upgrade a plan, purchase usage, or silently fall back to a paid service.
+- Reuse one canonical provider resource per project/environment.
+- Do not create duplicates or migrate/delete existing resources during template bootstrap.
+- No integration may auto-upgrade a plan, purchase usage, or silently fall back to a paid service.
+- Use least-privilege credentials and environment-scoped secrets.
+- Treat provider free quotas as hard limits, not unlimited capacity.
