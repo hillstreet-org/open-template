@@ -34,7 +34,7 @@ jobs:
           fi
           git check-ref-format --branch "$TARGET_BRANCH"
       - name: Checkout target branch
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           ref: ${{ inputs.target_branch }}
       - name: Setup Node.js
