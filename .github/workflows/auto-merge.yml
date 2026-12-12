@@ -2,7 +2,7 @@ name: Conditional auto-merge
 
 on:
   workflow_run:
-    workflows: ["CI", "AI AgenTeam Approval Gate"]
+    workflows: ["CI", "Security", "AI AgenTeam Approval Gate"]
     types: [completed]
 
 permissions:
@@ -50,5 +50,5 @@ jobs:
             done
             state="$(printf '%s' "$data" | jq -r '.mergeStateStatus')"
             if [ "$state" != "CLEAN" ] && [ "$state" != "BLOCKED" ]; then echo "PR #$pr is not mergeable ($state); refusing merge."; continue; fi
-            gh pr merge "$pr" --repo "$REPOSITORY" --auto --squash
+            gh pr merge "$pr" --repo "$REPOSITORY" --auto --squash --match-head-commit "$head_sha"
           done
