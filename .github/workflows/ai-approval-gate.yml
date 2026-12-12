@@ -35,9 +35,10 @@ jobs:
             exit 1
           }
           head_sha="$(gh pr view "$PR_NUMBER" --repo "$REPOSITORY" --json headRefOid --jq '.headRefOid')"
-          result="$(gh api "repos/$REPOSITORY/commits/$head_sha/check-runs" \
-            --jq --arg check "$AI_AGENTEAM_CHECK_NAME" --argjson app "$AI_AGENTEAM_APP_ID" \
-            '[.check_runs[] | select(.name == $check and .app.id == $app)] | sort_by(.started_at) | last | .conclusion // empty')"
+          result="$(gh api --paginate "repos/$REPOSITORY/commits/$head_sha/check-runs" |
+            jq -rs --arg check "$AI_AGENTEAM_CHECK_NAME" --argjson app "$AI_AGENTEAM_APP_ID" \
+              '[.[].check_runs[] | select(.name == $check and .app.id == $app)]
+              | sort_by(.started_at, .id) | last | .conclusion // empty')"
           if [ "$result" != "success" ]; then
             echo "::error::AI AgenTeam check '$AI_AGENTEAM_CHECK_NAME' from app ID $AI_AGENTEAM_APP_ID is not successful (result: ${result:-missing})."
             exit 1
