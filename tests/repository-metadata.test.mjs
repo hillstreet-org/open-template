@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 const read = path => readFileSync(new URL('../' + path, import.meta.url), 'utf8');
 
 test('Release Please configuration and manifest are valid JSON', () => {
-  assert.equal(JSON.parse(read('release-please-config.json')).release-type, 'node');
+  assert.equal(JSON.parse(read('release-please-config.json'))['release-type'], 'node');
   assert.equal(JSON.parse(read('.release-please-manifest.json'))['.'], '0.1.0');
 });
 
