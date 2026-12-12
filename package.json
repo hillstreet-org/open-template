@@ -1,0 +1,12 @@
+{
+  "name": "hillstreet-open-template",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Validation tooling for the reusable HillStreet repository template.",
+  "type": "module",
+  "scripts": {
+    "validate": "node scripts/validate-template.mjs",
+    "test": "node --test",
+    "test:all": "npm run validate && npm test"
+  }
+}
